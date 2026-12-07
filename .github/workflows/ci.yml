@@ -1,0 +1,55 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api-go
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: api-go/go.mod
+      - run: test -z "$(gofmt -l .)" || (gofmt -l . && echo "Jalankan gofmt" && exit 1)
+      - run: go vet ./...
+      - run: go test ./...
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-react
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+
+  # SAST: gosec adalah CONTOH pemindai (bukan bagian stack klien). Versi dikunci, binary siap pakai
+  # (beberapa detik; dulu "go install …@latest" ±3 menit). Temuan = job gagal (gate sungguhan).
+  sast-go:
+    runs-on: ubuntu-latest
+    env:
+      GOSEC_VERSION: 2.30.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: api-go/go.mod
+      - run: |
+          curl -sSfL -o gosec.tgz "https://github.com/securego/gosec/releases/download/v${GOSEC_VERSION}/gosec_${GOSEC_VERSION}_linux_amd64.tar.gz"
+          tar xzf gosec.tgz gosec
+      - run: cd api-go && ../gosec ./...

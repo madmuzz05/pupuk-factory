@@ -1,0 +1,11 @@
+# Secret — JANGAN pernah di-commit
+.env
+.env.*
+!.env.example
+
+# Dependency dan hasil build
+node_modules/
+dist/
+api-go/api-go
+*.log
+docs/agent-runs/
