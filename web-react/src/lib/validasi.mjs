@@ -7,7 +7,10 @@ import { bacaAngka } from "./angka.mjs";
 export const KOMODITAS = ["padi", "jagung", "kedelai"];
 export const TINGKAT_HARA = ["rendah", "sedang", "tinggi"];
 
-export function validasiForm({ komoditas, luas_ha, hara_tanah = {} }) {
+export function validasiForm({ nama_petani, komoditas, luas_ha, hara_tanah = {} }) {
+  if ((nama_petani ?? "").trim() === "") {
+    return "Nama petani wajib diisi";
+  }
   if (!KOMODITAS.includes(komoditas)) {
     return "Komoditas harus padi, jagung, atau kedelai";
   }

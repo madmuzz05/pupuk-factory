@@ -100,3 +100,33 @@ func TestRingkasan(t *testing.T) {
 		t.Errorf("ringkasan = %+v, ingin %+v", r, ingin)
 	}
 }
+
+func TestNamaPetaniWajib(t *testing.T) {
+	const hara = `"komoditas":"padi","luas_ha":1,"hara_tanah":{"n":"sedang","p":"sedang","k":"sedang"}`
+	kasus := []struct {
+		nama   string
+		body   string
+		status int
+	}{
+		{"tanpa field nama_petani", `{` + hara + `}`, http.StatusBadRequest},
+		{"nama kosong", `{"nama_petani":"",` + hara + `}`, http.StatusBadRequest},
+		{"nama hanya spasi", `{"nama_petani":"   ",` + hara + `}`, http.StatusBadRequest},
+		{"nama terisi tetap diterima", `{"nama_petani":"Pak Tani",` + hara + `}`, http.StatusCreated},
+	}
+	for _, k := range kasus {
+		t.Run(k.nama, func(t *testing.T) {
+			rec := kirim(t, NewRouter(NewStore()), http.MethodPost, "/rekomendasi", k.body)
+			if rec.Code != k.status {
+				t.Fatalf("status = %d, ingin %d; body %s", rec.Code, k.status, rec.Body)
+			}
+			if k.status != http.StatusBadRequest {
+				return
+			}
+			var e map[string]string
+			_ = json.NewDecoder(rec.Body).Decode(&e)
+			if e["error"] != "Nama petani wajib diisi" {
+				t.Errorf("error = %q, ingin %q", e["error"], "Nama petani wajib diisi")
+			}
+		})
+	}
+}
