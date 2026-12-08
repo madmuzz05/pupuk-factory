@@ -9,4 +9,4 @@ dist/
 api-go/api-go
 *.log
 docs/agent-runs/
-*.md
+/PANDUAN_HANDS_ON_*.md

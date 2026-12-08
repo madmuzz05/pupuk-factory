@@ -10,6 +10,7 @@ dan hasil uji hara tanah N/P/K; sistem menghitung dosis Urea, SP-36, KCl (kg) da
 |---|---|---|
 | `api-go/` | REST API (`/health`, `/rekomendasi`, `/rekomendasi/{id}`, `/ringkasan`) | Go (stdlib saja) |
 | `web-react/` | Form rekomendasi + riwayat | React + Vite (JavaScript) |
+| `triage/` | Triage agent Slack → Linear | Node.js |
 | `docs/` | ADR, steering, spec per tiket, DoD, checklist review | Markdown |
 
 ## Cara build dan test (WAJIB dijalankan sebelum membuka PR)
@@ -19,6 +20,7 @@ cd api-go && gofmt -l .
 cd api-go && go vet ./...
 cd api-go && go test ./...
 cd web-react && npm test
+cd triage && npm test
 ```
 Semua harus lulus; `gofmt -l .` harus **tidak menampilkan apa pun** (ada nama file = belum rapi, jalankan `gofmt -w`). CI juga menjalankan `npm run lint` dan `npm run build`. Jangan membuka PR kalau ada yang gagal.
 

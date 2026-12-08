@@ -1,0 +1,16 @@
+{
+  "name": "triage-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env index.mjs",
+    "uji": "node --env-file-if-exists=.env index.mjs --uji",
+    "uji-sentry": "node --env-file-if-exists=.env index.mjs --uji-sentry",
+    "info-linear": "node --env-file-if-exists=.env index.mjs --info-linear",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@slack/bolt": "^4.0.0"
+  }
+}
