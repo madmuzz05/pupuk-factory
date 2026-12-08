@@ -12,6 +12,7 @@ web-react/
   src/App.jsx        → form + riwayat (UI tipis)
   src/lib/validasi.mjs (+ .test.mjs) → validasi form
   src/lib/angka.mjs (+ .test.mjs)    → baca angka dari input form
+triage/              → triage agent (lihat triage/README.md)
 docs/adr/            → keputusan arsitektur
 docs/steering/       → product, tech, structure (pengetahuan proyek)
 docs/specs/<tiket>/  → requirements, design, tasks per tiket

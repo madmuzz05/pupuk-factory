@@ -2,6 +2,7 @@
 
 - **Backend:** Go 1.23+, hanya standard library (`net/http` dengan pola rute `GET /path/{id}`, `encoding/json`). Tidak ada framework web.
 - **Frontend:** React + Vite (JavaScript, Node ≥ 22.12). Logika murni di `src/lib/*.mjs`, dites dengan `node --test` (tanpa framework test tambahan).
+- **Triage:** Node.js (ESM), `@slack/bolt` (Socket Mode), Linear GraphQL API, model AI lewat endpoint kompatibel OpenAI.
 - **CI:** GitHub Actions (`.github/workflows/`).
 
 ## Pola error handling

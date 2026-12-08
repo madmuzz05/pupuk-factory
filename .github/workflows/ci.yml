@@ -38,6 +38,18 @@ jobs:
       - run: npm run build
 
 
+  triage:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: triage
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test             # test klasifikasi tidak butuh dependency
+
   # SAST: gosec adalah CONTOH pemindai (bukan bagian stack klien). Versi dikunci, binary siap pakai
   # (beberapa detik; dulu "go install …@latest" ±3 menit). Temuan = job gagal (gate sungguhan).
   sast-go:
