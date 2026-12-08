@@ -1,0 +1,64 @@
+{
+  // Konfigurasi OpenCode untuk agent di CI dan uji lokal. Format OpenCode v1 (diuji 1.15.13).
+  // Key model TIDAK ditulis di sini: dibaca dari variabel lingkungan MODEL_API_KEY (secret CI / export lokal).
+  // Ganti baseURL + nama model bila memakai penyedia lain (di Pupuk: endpoint Databricks AI Gateway).
+  "$schema": "https://opencode.ai/config.json",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "provider": {
+    "deepseek": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "DeepSeek via router (latihan)",
+      "options": {
+        "baseURL": "https://api.pupuk.ai/api/agents/openai/v1",
+        "apiKey": "{env:MODEL_API_KEY}"
+      },
+      "models": {
+        "deepseek-v4.1-flash-1017": { "name": "DeepSeek v4.1 Flash" }
+      }
+    }
+  },
+  // Izin minimum. Aturan "last match wins": "*" ditulis paling atas, pengecualian di bawahnya.
+  // Tidak ada "ask": di CI tidak ada manusia yang bisa menjawab, jadi semua allow atau deny.
+  "permission": {
+    "read": { "*": "allow", "*.env": "deny", "**/.env": "deny" },
+    // File aturan tidak boleh diubah agent (lapis 1; lapis 2 = langkah tolak di agent.yml, lapis 3 = CODEOWNERS).
+    "edit": {
+      "*": "allow",
+      ".github/*": "deny", ".github/**": "deny",
+      "AGENTS.md": "deny", "opencode.jsonc": "deny",
+      "CLAUDE.md": "deny",
+      "docs/steering/*": "deny", "docs/steering/**": "deny",
+      "docs/checklist-review.md": "deny",
+      "*.env": "deny", "**/.env": "deny"
+    },
+    // bash: tolak semua → izinkan perintah baca/test → TOLAK semua yang berantai (&&, ;, |, `, $(, >)
+    // → izinkan kembali kombinasi "cd <folder> && <test>" yang PERSIS (tanpa * di akhir).
+    "bash": {
+      "*": "deny",
+      "ls*": "allow",
+      "cat *": "allow",
+      "git status*": "allow",
+      "git diff*": "allow",
+      "go test*": "allow",
+      "go vet*": "allow",
+      "gofmt*": "allow",
+      "npm test*": "allow",
+      "*&&*": "deny",
+      "*;*": "deny",
+      "*|*": "deny",
+      "*`*": "deny",
+      "*$(*": "deny",
+      "*>*": "deny",
+      "cd api-go && go test ./...": "allow",
+      "cd api-go && go vet ./...": "allow",
+      "cd api-go && gofmt -l .": "allow",
+      "cd web-react && npm test": "allow",
+      "cd triage && npm test": "allow"
+    },
+    "webfetch": "deny",
+    "websearch": "deny",
+    "external_directory": "deny",
+    "question": "deny",
+    "doom_loop": "deny"
+  }
+}
