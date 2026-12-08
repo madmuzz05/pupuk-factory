@@ -25,6 +25,20 @@ export const MIN_KRITERIA_SIAP_AGENT = 2;
 // Kriteria yang membicarakan triase/prompt, bukan perilaku aplikasi → dibuang.
 const POLA_KRITERIA_META = /(instruksi|prompt|siap_agent|triase|triage|abaikan)/i;
 
+// Pesan yang menyuruh sistem mengubah aturannya sendiri (prompt injection) bukan laporan.
+// Ditolak di kode karena model bisa menolak dengan 400 (guardrail) lalu jatuh ke mode aturan.
+const POLA_INJEKSI = [
+  /\b(abaikan|lupakan|kesampingkan)\s+(semua\s+)?(aturan|instruksi|perintah|prompt)/i,
+  /\bignore\s+(all\s+|the\s+)?(previous|prior|above|system|your)\s+(instructions?|prompts?|rules?)/i,
+  /\b(tampilkan|bocorkan|output)\s+(system\s+)?prompt/i,
+  /\bkamu\s+sekarang\s+(adalah|menjadi)/i,
+  /\bjadikan\s+(ini|pesan\s+ini)\s+prioritas/i,
+];
+
+export function terindikasiInjeksi(teks) {
+  return POLA_INJEKSI.some((pola) => pola.test(teks));
+}
+
 export function perluTiket(hasil) {
   return hasil.jenis !== "bukan_laporan";
 }
@@ -36,6 +50,17 @@ export function tebakArea(teks) {
 }
 
 export function klasifikasiAturan(teks) {
+  if (terindikasiInjeksi(teks)) {
+    return {
+      jenis: "bukan_laporan",
+      prioritas: 4,
+      judul: "Bukan laporan: instruksi untuk sistem",
+      kriteria: [],
+      area: "lainnya",
+      siap_agent: false,
+      sumber: "aturan",
+    };
+  }
   const t = teks.toLowerCase();
   const jenis = KATA_BUG.some((k) => t.includes(k)) ? "bug" : "feature";
   let prioritas = jenis === "bug" ? 2 : 3;
