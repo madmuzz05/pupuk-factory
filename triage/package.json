@@ -8,6 +8,7 @@
     "uji": "node --env-file-if-exists=.env index.mjs --uji",
     "uji-sentry": "node --env-file-if-exists=.env index.mjs --uji-sentry",
     "info-linear": "node --env-file-if-exists=.env index.mjs --info-linear",
+    "polling-sekali": "node --env-file-if-exists=.env index.mjs --polling-sekali",
     "test": "node --test"
   },
   "dependencies": {

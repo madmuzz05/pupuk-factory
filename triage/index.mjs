@@ -5,12 +5,16 @@
 // Mode uji tanpa Slack:  node index.mjs --uji "Luas lahan 0 diterima, dosis jadi 0"
 // Uji alert Sentry:      node index.mjs --uji-sentry "panic: runtime error: integer divide by zero di hitungRingkasan"
 // Melihat ID team/label/user Linear:  node index.mjs --info-linear
+// Satu putaran polling Linear (A+) lalu keluar:  node index.mjs --polling-sekali
 
 import { klasifikasi, perluTiket, batasiUntukSentry } from "./klasifikasi.mjs";
-import { buatTiket, infoLinear, picuAgent } from "./integrasi.mjs";
+import { buatTiket, infoLinear, picuAgent, tandaiAgentBerjalan } from "./integrasi.mjs";
 import { jenisPengirim, teksDariPesan, PENANDA_SENTRY } from "./pesan-slack.mjs";
+import { bolehDispatch, buatBatasDispatch, intervalPolling, mulaiPolling, putaranPolling } from "./polling.mjs";
 
 const env = process.env;
+// Satu batas run agent per jam untuk jalur Slack dan polling.
+const batasDispatch = buatBatasDispatch(env);
 
 // konteks: { sumber: "slack" | "sentry", pelapor: "…" }
 async function proses(teks, konteks = { sumber: "slack" }) {
@@ -28,12 +32,23 @@ async function proses(teks, konteks = { sumber: "slack" }) {
     console.log("LINEAR_API_KEY / LINEAR_TEAM_ID kosong → tiket tidak dibuat (mode kering).");
     return { hasil };
   }
-  const tiket = await buatTiket(hasil, teks, konteks);
+  // Diputuskan sebelum tiket dibuat: label agent-berjalan ikut dipasang, jadi polling tidak memicu ulang.
+  const akanDipicu = hasil.siap_agent && bolehDispatch(env) && batasDispatch.sisa() > 0;
+  if (hasil.siap_agent && bolehDispatch(env) && !akanDipicu) {
+    console.log(`Batas ${batasDispatch.batas} run agent/jam tercapai → agent tidak dipicu sekarang.`);
+  }
+  const tiket = await buatTiket(hasil, teks, { ...konteks, akanDipicu });
   console.log(`Tiket dibuat: ${tiket.identifier} ${tiket.url}`);
 
   let dipicu = false;
-  if (hasil.siap_agent && env.AUTO_DISPATCH === "true" && env.GITHUB_REPO && env.GITHUB_DISPATCH_TOKEN) {
-    await picuAgent(tiket);
+  if (akanDipicu) {
+    try {
+      await picuAgent(tiket);
+    } catch (err) {
+      if (env.LINEAR_LABEL_AGENT_BERJALAN) await tandaiAgentBerjalan(tiket, env, false);
+      throw err;
+    }
+    batasDispatch.catat();
     dipicu = true;
     console.log(`Agent di CI dipicu untuk ${tiket.identifier}`);
   }
@@ -61,6 +76,11 @@ async function jalankanSlack() {
           panjang_teks: teksDariPesan(message).length,
         }));
       }
+      return;
+    }
+    // Polling aktif: Sentry sendiri membuat tiket Linear (tertaut) → kartu di Slack hanya info untuk manusia.
+    if (pengirim === "sentry" && intervalPolling(env)) {
+      console.log("Kartu Sentry: ditangani lewat polling Linear (tiket dibuat Sentry), bukan tiket baru.");
       return;
     }
     const teks = teksDariPesan(message);
@@ -92,6 +112,7 @@ async function jalankanSlack() {
 
   await app.start();
   console.log("Triage agent aktif (Socket Mode). Kirim pesan di channel #bug-report.");
+  mulaiPolling(env, batasDispatch);
 }
 
 const [, , perintah, ...sisa] = process.argv;
@@ -99,6 +120,8 @@ if (perintah === "--uji") {
   await proses(sisa.join(" "));
 } else if (perintah === "--uji-sentry") {
   await proses(sisa.join(" "), { sumber: "sentry", pelapor: "Sentry (alert otomatis)" });
+} else if (perintah === "--polling-sekali") {
+  await putaranPolling(env, batasDispatch);
 } else if (perintah === "--info-linear") {
   console.log(JSON.stringify(await infoLinear(), null, 2));
 } else {
