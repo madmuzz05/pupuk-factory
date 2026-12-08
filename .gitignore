@@ -9,3 +9,4 @@ dist/
 api-go/api-go
 *.log
 docs/agent-runs/
+*.md
