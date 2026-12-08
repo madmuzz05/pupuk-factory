@@ -1,0 +1,162 @@
+# Agent headless di CI: tiket → kode → PR.
+# Pemicu:
+#   - manual   : gh workflow run agent -f ticket=… -f title=… -f description=…
+#   - otomatis : bot triage memanggil repository_dispatch (event "siap-agent")
+#
+# Mode agent diatur lewat repository variable AGENT_MODE:
+#   - dummy  (bawaan): tidak memanggil AI, hanya menulis catatan. Untuk menguji pipa (token, PR, CI) tanpa biaya.
+#   - openai         : OpenCode (agent CLI headless) + model gaya OpenAI. Key = secret MODEL_API_KEY;
+#                      model, endpoint, dan izin diatur di opencode.jsonc. Di Pupuk: endpoint = gateway klien.
+
+name: agent
+on:
+  workflow_dispatch:
+    inputs:
+      ticket:
+        description: "ID tiket Linear, mis. PPK-1"
+        required: true
+      title:
+        description: "Judul tiket"
+        required: false
+      description:
+        description: "Isi tiket / kriteria penerimaan"
+        required: false
+      uji_gagal:
+        description: "true = sengaja gagal, untuk menguji kabar gagal ke Linear (H2S3-7)"
+        required: false
+        default: "false"
+  repository_dispatch:
+    types: [siap-agent]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: agent-${{ github.event.inputs.ticket || github.event.client_payload.ticket }}
+  cancel-in-progress: false
+
+jobs:
+  run-agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Teks dari luar masuk lewat env (bukan ${{ }} langsung di run:) untuk mencegah script injection.
+      TICKET: ${{ github.event.inputs.ticket || github.event.client_payload.ticket }}
+      TICKET_TITLE: ${{ github.event.inputs.title || github.event.client_payload.title }}
+      TICKET_BODY: ${{ github.event.inputs.description || github.event.client_payload.description }}
+      AGENT_MODE: ${{ vars.AGENT_MODE || 'dummy' }}
+      UJI_GAGAL: ${{ github.event.inputs.uji_gagal || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Jangan simpan GITHUB_TOKEN di konfigurasi git, karena akan menimpa token bot saat push.
+          persist-credentials: false
+
+      - name: Validasi ID tiket
+        run: |
+          [[ "$TICKET" =~ ^[A-Z]+-[0-9]+$ ]] || { echo "ID tiket tidak valid: $TICKET"; exit 1; }
+
+      - name: Buat branch
+        run: git switch -c "${TICKET}-agent"
+
+      - name: Tulis tiket ke file (dibaca agent)
+        run: |
+          {
+            echo "# ${TICKET}: ${TICKET_TITLE}"
+            echo
+            echo "${TICKET_BODY}"
+          } > "$RUNNER_TEMP/tiket.md"
+          cat "$RUNNER_TEMP/tiket.md"
+
+      - name: Uji kabar gagal (sengaja gagal)
+        if: env.UJI_GAGAL == 'true'
+        run: |
+          echo "uji_gagal=true → run sengaja dihentikan untuk menguji kabar gagal ke Linear."; exit 1
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: api-go/go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Agent (mode dummy)
+        if: env.AGENT_MODE == 'dummy'
+        run: |
+          mkdir -p docs/agent-runs
+          {
+            echo "# Run agent untuk ${TICKET}"
+            echo
+            echo "Mode dummy: pipa CI → branch → commit → PR berhasil. Ganti AGENT_MODE ke openai untuk agent sungguhan."
+            echo
+            cat "$RUNNER_TEMP/tiket.md"
+          } > "docs/agent-runs/${TICKET}.md"
+          git add -f "docs/agent-runs/${TICKET}.md"
+
+      - name: Agent (mode openai) — OpenCode + model gaya OpenAI
+        if: env.AGENT_MODE == 'openai'
+        timeout-minutes: 20
+        env:
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          # Versi dikunci = versi yang diuji (format config v1).
+          OPENCODE_VERSION: 1.15.13
+        run: |
+          npm install -g "opencode-ai@${OPENCODE_VERSION}"
+          opencode --version
+          # Isi tiket masuk lewat variabel (dikutip), tidak pernah dieksekusi sebagai perintah.
+          PROMPT="Baca AGENTS.md. Kerjakan tiket di bawah. Tulis test dulu, lalu kode. Jalankan test komponen yang diubah sampai lulus. Jangan commit, jangan push, jangan ubah .github/.
+
+          $(cat "$RUNNER_TEMP/tiket.md")"
+          opencode run --print-logs --log-level WARN "$PROMPT"
+
+      - name: Tolak perubahan pada file aturan (.github/, AGENTS.md, opencode.jsonc, steering, checklist)
+        run: |
+          # Aturan penilai harus berasal dari luar hal yang dinilai: agent tidak boleh mengubah aturannya sendiri.
+          if git status --porcelain | grep -E '\.github/|AGENTS\.md|CLAUDE\.md|opencode\.jsonc|docs/steering/|docs/checklist-review\.md'; then
+            echo "Agent mengubah file aturan — ditolak."; exit 1
+          fi
+
+      - name: Jalankan test sebelum membuka PR
+        run: |
+          (cd api-go && go test ./...)
+          (cd web-react && npm test)
+          (cd triage && npm test)
+
+      - name: Commit, push, buka PR
+        env:
+          # Pakai token bot (fine-grained PAT) supaya CI berjalan di PR ini.
+          # Kalau kosong, jatuh ke GITHUB_TOKEN dan CI TIDAK akan berjalan di PR (jebakan token).
+          GH_TOKEN: ${{ secrets.AGENT_BOT_TOKEN || github.token }}
+        run: |
+          git config user.name  "agent-bot"
+          git config user.email "agent-bot@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && { echo "Tidak ada perubahan"; exit 0; }
+          git commit -m "${TICKET}: ${TICKET_TITLE:-perubahan oleh agent}"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD
+          gh pr create --base main --head "${TICKET}-agent" --draft \
+            --title "${TICKET}: ${TICKET_TITLE:-oleh agent}" \
+            --body "Dibuat otomatis oleh agent (mode: ${AGENT_MODE}). **Wajib review manusia** dengan docs/checklist-review.md."
+
+      # Kabar gagal: run ✗ di langkah mana pun (test agent gagal, file aturan diubah, push gagal…)
+      # → komentar di tiket Linear berisi tautan log. Tanpa secret LINEAR_AGENT_CI_KEY → dilewati.
+      # Langkah ini tidak pernah mengubah hasil run (run tetap ✗).
+      - name: Kabar gagal ke tiket Linear
+        if: failure()
+        env:
+          LINEAR_AGENT_CI_KEY: ${{ secrets.LINEAR_AGENT_CI_KEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$LINEAR_AGENT_CI_KEY" ] || { echo "Secret LINEAR_AGENT_CI_KEY kosong → kabar gagal dilewati."; exit 0; }
+          [[ "$TICKET" =~ ^[A-Z]+-[0-9]+$ ]] || { echo "ID tiket tidak valid → kabar gagal dilewati."; exit 0; }
+          linear() { curl -sS https://api.linear.app/graphql -H "Authorization: $LINEAR_AGENT_CI_KEY" -H "Content-Type: application/json" -d @-; }
+          # 1) ID tiket (PPK-6) → ID internal Linear
+          ID=$(jq -n --arg t "$TICKET" '{query: "query($t: String!) { issue(id: $t) { id } }", variables: {t: $t}}' | linear | jq -r '.data.issue.id // empty')
+          [ -n "$ID" ] || { echo "Tiket ${TICKET} tidak ditemukan di Linear (cek key/izin team)."; exit 0; }
+          # 2) tulis komentar
+          ISI="⚠️ Agent **gagal** mengerjakan tiket ini (mode: ${AGENT_MODE}). Tidak ada PR yang dibuat. Log: ${RUN_URL}"
+          HASIL=$(jq -n --arg id "$ID" --arg isi "$ISI" '{query: "mutation($id: String!, $isi: String!) { commentCreate(input: {issueId: $id, body: $isi}) { success } }", variables: {id: $id, isi: $isi}}' | linear)
+          echo "$HASIL" | jq -e '.data.commentCreate.success == true' >/dev/null \
+            && echo "Kabar gagal ditulis ke ${TICKET}." \
+            || echo "Komentar ke Linear tidak berhasil: $(echo "$HASIL" | jq -c '.errors // .')"
