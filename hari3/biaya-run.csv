@@ -1,0 +1,21 @@
+pr,tiket,status_pr,komponen,model,token_masuk,token_keluar,token_berpikir,cache_baca,catatan
+7,UJI-1,ditutup,agent,,,,,,token agent tidak tercatat (PR sebelum Hari 3)
+8,PPK-6,merged,agent,,,,,,token agent tidak tercatat (PR sebelum Hari 3)
+8,PPK-6,merged,ai-review,deepseek-v4.1-flash-1017,2553,2220,1656,,
+9,,merged,ai-review,deepseek-v4.1-flash-1017,15396,4965,4228,,
+10,PPK-11,merged,agent,,,,,,token agent tidak tercatat (PR sebelum Hari 3)
+10,PPK-11,merged,ai-review,deepseek-v4.1-flash-1017,2741,2291,1781,,
+11,PPK-13,merged,agent,,,,,,token agent tidak tercatat (PR sebelum Hari 3)
+11,PPK-13,merged,ai-review,deepseek-v4.1-flash-1017,2824,1851,1229,,
+12,,merged,ai-review,deepseek-v4.1-flash-1017,22586,8192,8195,,
+13,,merged,ai-review,deepseek-v4.1-flash-1017,2402,1238,718,,
+14,PPK-14,merged,agent,deepseek-v4.1-flash-1017,55428,1516,250,76544,
+14,PPK-14,merged,ai-review,deepseek-v4.1-flash-1017,2321,6192,5910,,
+15,,merged,ai-review,deepseek-v4.1-flash-1017,2423,7343,6884,,
+,,-,triage,deepseek-v4.1-flash-1017,31,402,283,1152,mode kering (uji)
+,,-,triage,deepseek-v4.1-flash-1017,1168,678,547,0,mode kering (uji)
+,,-,triage,deepseek-v4.1-flash-1017,7,133,93,1152,mode kering (uji)
+,PPK-11,-,triage,deepseek-v4.1-flash-1017,1216,924,781,0,bot: pesan Slack
+,PPK-12,-,triage,deepseek-v4.1-flash-1017,1250,2267,2136,,bot: tiket Sentry (polling)
+,PPK-13,-,triage,deepseek-v4.1-flash-1017,1397,452,213,,bot: tiket Sentry (polling)
+,PPK-14,-,triage,deepseek-v4.1-flash-1017,1388,965,804,,bot: tiket Sentry (polling)
