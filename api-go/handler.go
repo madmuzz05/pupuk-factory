@@ -24,6 +24,10 @@ func NewRouter(store *Store) http.Handler {
 	// Rekomendasi terakhir yang dibuat (dipakai halaman beranda).
 	mux.HandleFunc("GET /rekomendasi/terbaru", func(w http.ResponseWriter, r *http.Request) {
 		semua := store.All()
+		if len(semua) == 0 {
+			writeError(w, http.StatusNotFound, "Belum ada rekomendasi")
+			return
+		}
 		writeJSON(w, http.StatusOK, semua[len(semua)-1])
 	})
 	mux.HandleFunc("GET /rekomendasi/{id}", func(w http.ResponseWriter, r *http.Request) {
