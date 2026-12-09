@@ -1,0 +1,23 @@
+Klasifikasi: {
+  jenis: 'bug',
+  prioritas: 3,
+  sumber: 'llm',
+  usage: {
+    prompt_tokens: 1248,
+    completion_tokens: 618,
+    total_tokens: 1866,
+    completion_tokens_details: { reasoning_tokens: 520 }
+  }
+}
+LINEAR_API_KEY / LINEAR_TEAM_ID kosong → tiket tidak dibuat (mode kering).
+Klasifikasi: {
+  jenis: 'bukan_laporan',
+  sumber: 'llm',
+  usage: {
+    prompt_tokens: 1191,
+    completion_tokens: 402,
+    total_tokens: 1593,
+    completion_tokens_details: { reasoning_tokens: 350 }
+  }
+}
+Bukan laporan → tiket tidak dibuat.
