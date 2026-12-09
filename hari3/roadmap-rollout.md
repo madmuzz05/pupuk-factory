@@ -2,7 +2,7 @@
 
 Status: **draft**. Dasar: `docs/blueprint-software-factory.md` (8 tahap, Hari 2) + angka Hari 3.
 
-**Asumsi skala (perlu dipastikan tim):** 15 developer = **total** gelombang 1 + 2 (squad pilot ±5 developer + 2–3 squad ±10 developer); 80 developer = seluruh developer sasaran. Bila "15" berarti hal lain (mis. jumlah peserta pelatihan), ubah kolom *Squad* di bagian 5.
+**Asumsi skala (perlu dipastikan tim):** 15 developer = **total** gelombang 1 + 2 (squad pilot ±5 developer + 2–3 squad dengan **total** ±10 developer, ±3–5 per squad); 80 developer = seluruh developer sasaran. Bila "15" berarti hal lain (mis. jumlah peserta pelatihan), ubah kolom *Squad* di bagian 5.
 
 ## 1. Tangga otonomi (per tahap, bukan per orang)
 | Tingkat | Arti |
