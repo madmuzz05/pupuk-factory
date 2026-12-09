@@ -16,20 +16,20 @@ Status: **draft**. Dasar: `docs/blueprint-software-factory.md` (8 tahap, Hari 2)
 ## 2. Blueprint 3 lensa (isi tiap sel dari angka/pengalaman latihan)
 | Tahap | 💰 Biaya (model, token) | 🛡️ Risiko + gerbang ✋ | 📊 Bukti untuk naik | Tingkat sekarang (latihan) | Target 3 bulan | Syarat naik |
 |---|---|---|---|---|---|---|
-| ① Intake | ~0 | data sensitif di laporan | % laporan lengkap | | | |
-| ② Triage | | salah klasifikasi, prioritas berubah antar-run | akurasi label vs koreksi manusia | | | |
-| ③ Spec | | kriteria tiket menebak (contoh "4xx") | % tiket siap-agent tanpa dilengkapi manusia | | | |
-| ④ Implement | | scope creep, salah tiket, hasil tidak deterministik | accept rate, rework, token/PR | | | |
-| ⑤ Verify | | positif palsu, jawaban kosong | temuan benar vs positif palsu | | | |
-| ⑥ Review ✋ | waktu manusia | gerbang wajib | waktu review, rework | | | |
-| ⑦ Merge & deploy ✋ | ~0 | persetujuan produksi | change failure rate | | | |
-| ⑧ Monitor | ~0 | auto-fix salah sasaran | lead time error → PR, MTTR | | | |
+| ① Intake | ~0 (kode bot, bukan model) | data sensitif di laporan: nama orang dari Slack ikut masuk tiket (bot tidak menyaring) | % laporan lengkap | 0 (laporan mentah dari Slack/Sentry langsung diteruskan) | 1 (kode bot menyamarkan data pribadi sebelum ke model; bot meminta kelengkapan, pelapor melengkapi) | ≥ 80% laporan lengkap + 0 data pribadi di 20 tiket sampel |
+| ② Triage | $0.0006/pesan (deepseek-v4.1-flash-1017, masuk ±1.170, keluar ±400–960, 76–83% berpikir) · 5% cost per PR | salah klasifikasi, prioritas berubah antar-run · guardrail kode: jenis/area dari daftar izin, prioritas 1 tidak dari alert | akurasi label vs koreksi manusia (9 Des: 3/3 jenis benar, mode kering) | 4 (bot mengklasifikasi + membuat tiket otomatis) | 4 + model lebih ringan bila lolos uji | tetap 4 selama akurasi ≥ 95% di 14 pesan berlabel (`uji-model-triage.sh`); **turun** ke 2 bila koreksi manusia > 10% tiket sebulan |
+| ③ Spec | bagian dari panggilan triage (tiket Sentry PPK-14: keluar 965, 83% berpikir) | kriteria tiket menebak (PPK-14: "4xx … permintaan tidak valid", penyebab sebenarnya belum ada data) | % tiket siap-agent tanpa dilengkapi manusia (9 Des: 1/1 tidak diubah, tetapi kriteria ambigu) | 2 (bot mengusulkan kriteria, manusia wajib memeriksa) | 3 (gerbang hanya tiket risiko tinggi / sampel) | ≥ 9 dari 10 tiket terakhir kriterianya tidak perlu diubah **dan** PR agent merged tanpa revisi; dipasang lagi bila 1 PR salah arah |
+| ④ Implement | $0.0095/run (masuk 55.428 + cache 76.544, keluar 1.516) · 67% cost per PR · didominasi token masuk (konteks) | scope creep, salah tiket (ditutup: validasi tiket PR #15), hasil tidak deterministik (2 run tiket sama → hasil berbeda, data trainer) | accept rate, rework, token/PR (9 Des: 4/4 merged, rework 0%, n kecil) | 2 (agent sampai PR draft, review + merge manusia) | 2 (tetap) | naik ke 3 (review sampel) hanya bila ≥ 20 PR agent berturut-turut: accept ≥ 90%, rework ≤ 10%, 0 PR salah tiket, cost per PR ≤ 2× rata-rata |
+| ⑤ Verify | AI review $0.0034/run (88% berpikir) · 29% cost per PR · CI ~0 | positif palsu, jawaban kosong (PR #12: token habis, $0.0083 terbuang) · temuan berat terlewat (PR #13: panic ditemukan, tetap di-merge) | temuan benar vs positif palsu (9 Des: 1 bug nyata #13, 1 jawaban kosong #12) | 4 (CI + AI review otomatis, AI review hanya saran) | 4 + temuan berat (panic/keamanan) menahan merge | status check wajib untuk temuan berat aktif + ≥ 90% temuan AI review dinilai benar oleh reviewer di 20 PR |
+| ⑥ Review ✋ | waktu manusia (belum terukur; latihan: merge ±2 mnt setelah check hijau, tanpa jeda review sungguhan) | gerbang wajib · branch protection `main` belum aktif (audit #18 ❌) → approval belum dipaksa teknis | waktu review, rework | 1 (AI review menyarankan, manusia memutuskan) | 1 + branch protection (1 approval wajib) | tidak dinaikkan 3 bulan; naik ke 3 (sampel) hanya bila rework < 5% di 50 PR dan change failure rate terukur |
+| ⑦ Merge & deploy ✋ | ~0 | persetujuan produksi (G3) · latihan berhenti di merge, tidak ada catatan deploy | change failure rate (belum bisa dihitung) | 0 | 0 + catatan deploy otomatis (jam + versi, `SENTRY_RELEASE` = versi) | naik ke 1 hanya setelah change failure rate terukur ≥ 3 bulan |
+| ⑧ Monitor | ~0 (alert Sentry + polling bot; triage tiket Sentry $0.0006) | auto-fix salah sasaran: kriteria bot menebak penyebab · bot hanya hidup di laptop (9 Des: bot mati → label `dilewati`) | lead time error → PR, MTTR (9 Des: MTTR 3 jam 37 mnt, 205 mnt di gerbang ✋; Hari 2 tanpa gerbang 6 mnt) | 2 (turun dari 4: tiket menunggu manusia) | 3 | ≥ 9 dari 10 tiket Sentry kriterianya tidak diubah + PR merged tanpa revisi; bot di server + notifikasi ke manusia (target gerbang < 30 mnt) |
 
 ## 3. Maturity ladder squad
 | Level | Nama | Ciri | Bukti naik level |
 |---|---|---|---|
 | 1 | Co-pilot | AI di IDE, manusia memandu tiap langkah | — |
-| 2 | Agent per tiket | AGENTS.md + spec, agent sampai PR, review checklist | ≥ 10 PR agent merged, accept rate ≥ __% |
+| 2 | Agent per tiket | AGENTS.md + spec, agent sampai PR, review checklist | ≥ 10 PR agent merged, accept rate ≥ 80% |
 | 3 | Pipeline | triage + agent di CI + gerbang otomatis | berjalan ≥ 2 minggu, cost per merged PR terukur |
 | 4 | Terkelola | routing model, budget per squad, dashboard rutin | laporan bulanan biaya + metrik |
 
@@ -38,10 +38,11 @@ Status: **draft**. Dasar: `docs/blueprint-software-factory.md` (8 tahap, Hari 2)
 - **Golden path:** repo template (AGENTS.md, steering, DoD, checklist, CI, `agent.yml`, `hari3/`) = syarat masuk level 2.
 - **Enablement kit:** panduan ini, rekaman demo, contoh tiket, FAQ.
 - **Multi project (pekerjaan platform):** workflow reusable · bot triage di server · GitHub App untuk bot · gateway model kantor.
+- **3 pekerjaan platform pertama (dari temuan 9 Des):** (1) bot triage pindah ke server + token `xapp-` (bot di laptop mati di tengah gerbang ✋) · (2) GitHub App / akun bot untuk PR + key Linear bot terpisah (sekarang aksi bot tercatat atas nama akun pribadi) · (3) gateway PINTER dengan key per tugas + budget per squad (sekarang 1 key untuk agent + AI review).
 
 ## 5. Gelombang (isi)
 | Gelombang | Squad | Mulai | Level target | Tahap yang dinaikkan | Ukuran berhasil | Champion |
 |---|---|---|---|---|---|---|
-| 1 | squad pilot | | 3 | | | |
-| 2 | | | 2 | | | |
-| 3 | | | 2 | | | |
+| 1 | squad pilot (tim peserta pelatihan, 1 squad ±5 developer) | Jan 2027 | 3 | ④ agent di CI (tetap 2, dengan validasi tiket + rem) · ⑧ Monitor dengan gerbang ✋ (2) · ⑤ temuan berat menahan merge | ≥ 10 PR agent merged, accept ≥ 80%, rework ≤ 20%, cost per merged PR terukur tiap minggu, 0 secret di repo | madmuzz05 (peserta pelatihan) |
+| 2 | 2–3 squad berikutnya (±15 developer total bersama gelombang 1) | Mar 2027 (setelah gelombang 1 lolos ukuran berhasil) | 2 | ③ Spec + ④ agent per tiket (AGENTS.md + steering dari golden path) | tiap squad ≥ 10 PR agent merged, accept ≥ 80% | 1 champion per squad (dilatih champion gelombang 1) |
+| 3 | sisa squad (sampai ±80 developer) | Mei 2027 (setelah bot di server + gateway + budget per squad siap) | 2 | ④ agent per tiket; ② triage bersama di server | ≥ 70% squad di level 2, cost per merged PR per squad di dashboard | 1 champion per squad |
