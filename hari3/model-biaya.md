@@ -20,6 +20,7 @@ Salin bagian **"Tabel siap tempel"** dari keluaran `node hari3/hitung-biaya.mjs`
 | agent | 1 | masuk 55.428 + cache 76.544, keluar 1.516 | 16% | $0.0095 | 67% |
 | AI review | 8 | masuk 6.656, keluar 4.287 | 89% | $0.0036 | 29% |
 | **Cost per merged PR** | | | | **$0.0142 ≈ Rp258** | 100% |
+(Porsi = biaya komponen **di PR merged ber-token (#14)** ÷ cost per merged PR, bukan Biaya/run rata-rata: AI review PR #14 = $0.0041 → 29%, agent $0.0095 → 67%, triage $0.0006 → 5%; jumlah 101% karena pembulatan.)
 
 Cek 30 detik: ✅ tidak ada `⚠️ Harga belum diisi` · ✅ `PR lengkap: 1 (merged 1)` (PR #14, PPK-14) · ✅ run agent gagal sudah dicek (2 run gagal, keduanya tanpa angka token → tidak ditambahkan). Data = semua PR s.d. #15 (sama dengan `dashboard-v1.md`). Kolom Run AI review = semua komentar AI review ber-token (8, termasuk PR #15 non-agent); cost per merged PR hanya menghitung AI review di PR agent (#14), jadi angkanya tidak berubah.
 
