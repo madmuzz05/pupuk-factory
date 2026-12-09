@@ -157,6 +157,39 @@ func TestRingkasan(t *testing.T) {
 	}
 }
 
+func TestRingkasanTanpaData(t *testing.T) {
+	rec := kirim(t, NewRouter(NewStore()), http.MethodGet, "/ringkasan", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, ingin 200; body %s", rec.Code, rec.Body)
+	}
+	var r Ringkasan
+	if err := json.NewDecoder(rec.Body).Decode(&r); err != nil {
+		t.Fatal(err)
+	}
+	if r != (Ringkasan{}) {
+		t.Errorf("ringkasan = %+v, ingin semua nol", r)
+	}
+}
+
+func TestHitungRingkasanPembagiNol(t *testing.T) {
+	kasus := []struct {
+		nama  string
+		data  []Rekomendasi
+		ingin Ringkasan
+	}{
+		{"data nil", nil, Ringkasan{}},
+		{"data kosong", []Rekomendasi{}, Ringkasan{}},
+	}
+	for _, k := range kasus {
+		t.Run(k.nama, func(t *testing.T) {
+			got := hitungRingkasan(k.data)
+			if got != k.ingin {
+				t.Errorf("ringkasan = %+v, ingin %+v", got, k.ingin)
+			}
+		})
+	}
+}
+
 func TestNamaPetaniWajib(t *testing.T) {
 	const hara = `"komoditas":"padi","luas_ha":1,"hara_tanah":{"n":"sedang","p":"sedang","k":"sedang"}`
 	kasus := []struct {

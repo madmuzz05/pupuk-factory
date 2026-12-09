@@ -82,7 +82,9 @@ func hitungRingkasan(data []Rekomendasi) Ringkasan {
 		hasil.TotalLuasHa += d.LuasHa
 		hasil.TotalUreaKg += d.Dosis.UreaKg
 	}
-	hasil.RataRataUreaKg = hasil.TotalUreaKg / hasil.JumlahRekomendasi
+	if hasil.JumlahRekomendasi > 0 {
+		hasil.RataRataUreaKg = hasil.TotalUreaKg / hasil.JumlahRekomendasi
+	}
 	return hasil
 }
 
