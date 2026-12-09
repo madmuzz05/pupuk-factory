@@ -18,10 +18,10 @@ Salin bagian **"Tabel siap tempel"** dari keluaran `node hari3/hitung-biaya.mjs`
 |---|---|---|---|---|---|
 | triage | 7 | masuk 922 + cache 329, keluar 832 | 83% | $0.0006/pesan | 5% |
 | agent | 1 | masuk 55.428 + cache 76.544, keluar 1.516 | 16% | $0.0095 | 67% |
-| AI review | 7 | masuk 7.260, keluar 3.850 | 88% | $0.0034 | 29% |
+| AI review | 8 | masuk 6.656, keluar 4.287 | 89% | $0.0036 | 29% |
 | **Cost per merged PR** | | | | **$0.0142 ≈ Rp258** | 100% |
 
-Cek 30 detik: ✅ tidak ada `⚠️ Harga belum diisi` · ✅ `PR lengkap: 1 (merged 1)` (PR #14, PPK-14) · ✅ run agent gagal sudah dicek (2 run gagal, keduanya tanpa angka token → tidak ditambahkan).
+Cek 30 detik: ✅ tidak ada `⚠️ Harga belum diisi` · ✅ `PR lengkap: 1 (merged 1)` (PR #14, PPK-14) · ✅ run agent gagal sudah dicek (2 run gagal, keduanya tanpa angka token → tidak ditambahkan). Data = semua PR s.d. #15 (sama dengan `dashboard-v1.md`). Kolom Run AI review = semua komentar AI review ber-token (8, termasuk PR #15 non-agent); cost per merged PR hanya menghitung AI review di PR agent (#14), jadi angkanya tidak berubah.
 
 Harga dari `harga.csv` (sumber + tanggal): deepseek-v4.1-flash-1017 · 2026-11-24 · contoh trainer: halaman harga SumoPod (harga diskon). Catatan jujur: model dipakai lewat gateway PINTER (`api.pupuk.ai`), harga PINTER belum diketahui → harga contoh trainer untuk model yang sama.
 Asumsi proyeksi: 8 PR agent/developer/bulan · kurs 18200 (tebakan awal ±2 tiket/minggu/developer; ganti dengan data tim)
@@ -41,7 +41,7 @@ Pilih komponen yang porsinya besar atau token/berpikirnya boros (lihat tabel di 
 
 | Cara | Komponen | Perkiraan hemat | Risiko ke mutu | Cara membuktikan |
 |---|---|---|---|---|
-| 1. `reasoning_effort` rendah untuk AI review (atau model non-berpikir) | AI review (29% biaya PR, 88% token keluar = berpikir; PR #14: 5.910 dari 6.192 keluar untuk diff 14 baris) | keluaran ±3.850 → ±2.000 token/run ≈ −$0.0011/run (−33% AI review, ≈ −8% cost per PR); data trainer: keluaran −53% | putusan review bisa berubah (data trainer: "perlu cek manusia" → "saran revisi"); temuan bug seperti panic PR #13 bisa terlewat | ulangi AI review pada 5 PR lama (mis. #8, #10, #11, #13, #14) dengan `AI_REVIEW_PARAM={"reasoning_effort":"low"}` vs sekarang: temuan bug nyata harus sama (minimal panic #13 tetap ditemukan), token keluar turun |
+| 1. `reasoning_effort` rendah untuk AI review (atau model non-berpikir) | AI review (29% biaya PR, 89% token keluar = berpikir; PR #14: 5.910 dari 6.192 keluar untuk diff 14 baris) | keluaran ±4.300 → ±2.200 token/run ≈ −$0.0013/run (−33% AI review, ≈ −8% cost per PR); data trainer: keluaran −53% | putusan review bisa berubah (data trainer: "perlu cek manusia" → "saran revisi"); temuan bug seperti panic PR #13 bisa terlewat | ulangi AI review pada 5 PR lama (mis. #8, #10, #11, #13, #14) dengan `AI_REVIEW_PARAM={"reasoning_effort":"low"}` vs sekarang: temuan bug nyata harus sama (minimal panic #13 tetap ditemukan), token keluar turun |
 | 2. Context pruning: diff AI review tanpa file dokumen/data (`hari3/**`, `*.md`, `*.json`) + konteks agent lebih ringkas (tiket menyebut file yang relevan, AGENTS.md/steering ringkas) | AI review (PR dokumen/infra) + agent (67% biaya PR; masuk 55.428 token = ±87% biaya agent) | AI review PR dokumen: −$0.0083 per PR seperti #12 (jawaban kosong) · agent: masuk −30% ≈ −$0.0025/run (≈ −18% cost per PR) | agent melewatkan aturan repo bila konteks terlalu dipangkas; review tidak melihat perubahan dokumen | 3 tiket kecil berikutnya: bandingkan token masuk agent sebelum/sesudah + CI lulus tanpa revisi; PR dokumen berikutnya: AI review tidak lagi kosong |
 
 Pilihan yang dibahas di kelas: prompt caching (kolom cache baca) · context pruning (`MAX_DIFF_BYTES`, AGENTS.md ringkas) · batching (triage beberapa pesan sekaligus) · sub-agent (tugas kecil → model murah) · tiket lebih jelas (rework berkurang) · `reasoning_effort`.

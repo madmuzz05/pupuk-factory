@@ -22,7 +22,7 @@ Satu blok = satu tugas AI. Isi sesudah titik dua di baris **✏️** (baris lain
 - ✏️ Model sekarang: deepseek-v4.1-flash-1017 (`AI_REVIEW_MODEL`, gateway PINTER)
 - ✏️ Batas token/run: `MAX_TOKENS` = 16000 (`ai-review.yml:53`) · timeout 8 menit (`ai-review.yml:37`)
 - ✏️ Bukti: footer PR #13 (fitur terbaru): masuk 2.402, keluar 1.238 (berpikir 718 = 58%) · mutu: menemukan bug nyata (panic `semua[len(semua)-1]` saat store kosong → saran 404) + test kasus kosong yang hilang · PR #12 (infra, diff besar folder `hari3/`): jawaban kosong `finish_reason=length` → token habis sebelum review selesai
-- ✏️ Keputusan: tetap (model) · menemukan bug nyata di PR #13; kandidat **matikan/kurangi berpikir** setelah uji mutu (88% token keluar = berpikir di 7 run; PR #14: 5.910 dari 6.192, lihat `model-biaya.md` cara 1); jangan matikan berpikir tanpa uji mutu (data trainer: −53% token, putusan berubah). Catatan: diff besar (PR infra) menghabiskan `MAX_TOKENS` → kecilkan diff (`MAX_DIFF_BYTES`) atau kecualikan folder dokumen, bukan menaikkan model
+- ✏️ Keputusan: tetap (model) · menemukan bug nyata di PR #13; kandidat **matikan/kurangi berpikir** setelah uji mutu (89% token keluar = berpikir di 8 run; PR #14: 5.910 dari 6.192, lihat `model-biaya.md` cara 1); jangan matikan berpikir tanpa uji mutu (data trainer: −53% token, putusan berubah). Catatan: diff besar (PR infra) menghabiskan `MAX_TOKENS` → kecilkan diff (`MAX_DIFF_BYTES`) atau kecualikan folder dokumen, bukan menaikkan model
 
 ## Spec / desain (agent IDE, Hari 1)
 - Tahap ③ · kuat · Kiro / Antigravity · batas = kredit, tidak terukur per token
