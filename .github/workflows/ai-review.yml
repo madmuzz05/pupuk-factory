@@ -11,8 +11,11 @@
 #
 # Model: endpoint gaya OpenAI (/chat/completions). Bawaan = DeepSeek lewat router latihan,
 # memakai secret yang sama dengan agent (MODEL_API_KEY). Bisa diganti tanpa mengubah file ini:
-#   repository variables AI_REVIEW_BASE_URL dan AI_REVIEW_MODEL.
-# Di Pupuk: arahkan ke Databricks AI Gateway (endpoint OpenAI-compatible) sesuai kesepakatan klien.
+#   repository variables AI_REVIEW_BASE_URL dan AI_REVIEW_MODEL,
+#   + secret AI_REVIEW_API_KEY (Hari 3) bila key AI review berbeda dari key agent.
+#     Kosong → tetap memakai MODEL_API_KEY (perilaku Hari 2).
+# Di Pupuk: arahkan ke gateway model kantor (mis. Databricks AI Gateway: base URL gateway,
+#   nama model gateway, token gateway sebagai AI_REVIEW_API_KEY, tanpa kata "Bearer").
 
 name: ai-review
 on:
@@ -38,7 +41,8 @@ jobs:
       # Teks dari luar masuk lewat env, tidak pernah ditempel langsung ke skrip (cegah script injection).
       PR_TITLE: ${{ github.event.pull_request.title }}
       GH_TOKEN: ${{ github.token }}
-      MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+      # Hari 3: key AI review boleh berbeda dari key agent (routing per tugas, budget terpisah).
+      MODEL_API_KEY: ${{ secrets.AI_REVIEW_API_KEY || secrets.MODEL_API_KEY }}
       MODEL_BASE_URL: ${{ vars.AI_REVIEW_BASE_URL || 'https://ai.sumopod.com/v1' }}
       MODEL_NAME: ${{ vars.AI_REVIEW_MODEL || 'deepseek-v4.1-flash-1017' }}
       # Batas ukuran diff yang dikirim ke model (kendali biaya token).
@@ -127,7 +131,9 @@ jobs:
           SELESAI=$(jq -r '.choices[0].finish_reason // "?"' jawaban.json)
           TOKEN_INFO=$(jq -r '.usage | "token masuk \(.prompt_tokens // "?"), keluar \(.completion_tokens // "?") (berpikir \(.completion_tokens_details.reasoning_tokens // "?"))"' jawaban.json)
           echo "finish_reason=${SELESAI} · ${TOKEN_INFO}"
-          jq -r '.choices[0].message.content // ""' jawaban.json > review.md
+          # content biasanya teks. Sebagian model reasoning di gateway (mis. gpt-oss di Databricks) mengirim
+          # DAFTAR bagian [{type: reasoning…}, {type: text…}] → ambil bagian "text" saja.
+          jq -r '.choices[0].message.content // "" | if type == "array" then map(select(.type == "text") | .text) | join("") else . end' jawaban.json > review.md
           # Jawaban dianggap kosong bila tidak ada satu pun karakter selain spasi/baris baru.
           if ! grep -q '[^[:space:]]' review.md; then
             # Tetap beri kabar di PR (bukan ✗ merah tanpa penjelasan): AI review hanya saran.

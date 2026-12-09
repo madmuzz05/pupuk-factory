@@ -95,6 +95,7 @@ jobs:
           git add -f "docs/agent-runs/${TICKET}.md"
 
       - name: Agent (mode openai) — OpenCode + model gaya OpenAI
+        id: agent
         if: env.AGENT_MODE == 'openai'
         timeout-minutes: 20
         env:
@@ -109,6 +110,23 @@ jobs:
 
           $(cat "$RUNNER_TEMP/tiket.md")"
           opencode run --print-logs --log-level WARN "$PROMPT"
+
+      # Hari 3: jejak biaya. Runner selalu baru → hanya ada SATU sesi (run ini). Angka persis per pesan
+      # dari `opencode export` (masuk = tanpa cache, keluar = termasuk berpikir). Tetap berjalan bila agent
+      # gagal (biaya tetap terpakai). Langkah ini tidak pernah menggagalkan run.
+      - name: Catat token agent (bahan biaya Hari 3)
+        if: always() && steps.agent.outcome != 'skipped' && env.AGENT_MODE == 'openai'
+        run: |
+          SESI=$(opencode session list --format json -n 1 2>/dev/null | jq -r '.[0].id // empty' 2>/dev/null || true)
+          if [ -n "$SESI" ] && opencode export "$SESI" > "$RUNNER_TEMP/sesi.json" 2>/dev/null; then
+            jq -r '[.messages[].info | select(.role == "assistant")] as $m | ($m | map(.tokens)) as $t
+              | "Agent: \($m[0].modelID // "?") · token masuk \($t | map(.input) | add // 0), keluar \($t | map(.output + .reasoning) | add // 0) (berpikir \($t | map(.reasoning) | add // 0)), cache baca \($t | map(.cache.read) | add // 0), langkah \($m | length)"' \
+              "$RUNNER_TEMP/sesi.json" > "$RUNNER_TEMP/token.txt" || echo "Agent: ? · token masuk ?, keluar ? (berpikir ?), cache baca ?, langkah ?" > "$RUNNER_TEMP/token.txt"
+          else
+            echo "Agent: ? · token masuk ?, keluar ? (berpikir ?), cache baca ?, langkah ?" > "$RUNNER_TEMP/token.txt"
+          fi
+          cat "$RUNNER_TEMP/token.txt"
+          { echo "### Token agent"; echo; cat "$RUNNER_TEMP/token.txt"; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Tolak perubahan pada file aturan (.github/, AGENTS.md, opencode.jsonc, steering, checklist)
         run: |
@@ -135,9 +153,15 @@ jobs:
           git diff --cached --quiet && { echo "Tidak ada perubahan"; exit 0; }
           git commit -m "${TICKET}: ${TICKET_TITLE:-perubahan oleh agent}"
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD
+          BODY="Dibuat otomatis oleh agent (mode: ${AGENT_MODE}). **Wajib review manusia** dengan docs/checklist-review.md."
+          # Hari 3: baris token di body PR = bahan hari3/kumpul-biaya.mjs.
+          [ -s "$RUNNER_TEMP/token.txt" ] && BODY="${BODY}
+
+          ---
+          _$(cat "$RUNNER_TEMP/token.txt")_"
           gh pr create --base main --head "${TICKET}-agent" --draft \
             --title "${TICKET}: ${TICKET_TITLE:-oleh agent}" \
-            --body "Dibuat otomatis oleh agent (mode: ${AGENT_MODE}). **Wajib review manusia** dengan docs/checklist-review.md."
+            --body "$BODY"
 
       # Kabar gagal: run ✗ di langkah mana pun (test agent gagal, file aturan diubah, push gagal…)
       # → komentar di tiket Linear berisi tautan log. Tanpa secret LINEAR_AGENT_CI_KEY → dilewati.
@@ -155,7 +179,12 @@ jobs:
           ID=$(jq -n --arg t "$TICKET" '{query: "query($t: String!) { issue(id: $t) { id } }", variables: {t: $t}}' | linear | jq -r '.data.issue.id // empty')
           [ -n "$ID" ] || { echo "Tiket ${TICKET} tidak ditemukan di Linear (cek key/izin team)."; exit 0; }
           # 2) tulis komentar
-          ISI="⚠️ Agent **gagal** mengerjakan tiket ini (mode: ${AGENT_MODE}). Tidak ada PR yang dibuat. Log: ${RUN_URL}"
+          ISI="⚠️ Run agent **gagal** untuk tiket ini (mode: ${AGENT_MODE}). Tidak ada PR yang dibuat. Log: ${RUN_URL}"
+          # Hari 3: alasan penolakan (bila ada) + token yang tetap terpakai walau tanpa PR.
+          [ -s "$RUNNER_TEMP/alasan.txt" ] && ISI="${ISI}
+          Alasan: $(cat "$RUNNER_TEMP/alasan.txt")"
+          [ -s "$RUNNER_TEMP/token.txt" ] && ISI="${ISI}
+          $(cat "$RUNNER_TEMP/token.txt") (biaya tetap terpakai)"
           HASIL=$(jq -n --arg id "$ID" --arg isi "$ISI" '{query: "mutation($id: String!, $isi: String!) { commentCreate(input: {issueId: $id, body: $isi}) { success } }", variables: {id: $id, isi: $isi}}' | linear)
           echo "$HASIL" | jq -e '.data.commentCreate.success == true' >/dev/null \
             && echo "Kabar gagal ditulis ke ${TICKET}." \
