@@ -57,6 +57,28 @@ jobs:
         run: |
           [[ "$TICKET" =~ ^[A-Z]+-[0-9]+$ ]] || { echo "ID tiket tidak valid: $TICKET"; exit 1; }
 
+      # Guardrail Hari 3 (H3S3-4): agent hanya mengerjakan tiket yang ADA dan masih TERBUKA.
+      # Uji 2 Des: ID tiket contoh (tiket uji yang sudah Canceled) tetap dikerjakan agent → PR untuk tiket batal.
+      # Dicek SEBELUM agent berjalan → tiket salah tidak memakan token model.
+      - name: Validasi tiket di Linear (status bukan Done/Canceled)
+        env:
+          LINEAR_AGENT_CI_KEY: ${{ secrets.LINEAR_AGENT_CI_KEY }}
+        run: |
+          if [ -z "$LINEAR_AGENT_CI_KEY" ]; then
+            echo "::warning::Secret LINEAR_AGENT_CI_KEY kosong → validasi tiket dilewati."; exit 0
+          fi
+          JAWAB=$(jq -n --arg t "$TICKET" '{query: "query($t: String!) { issue(id: $t) { identifier state { name type } } }", variables: {t: $t}}' \
+            | curl -sS https://api.linear.app/graphql -H "Authorization: $LINEAR_AGENT_CI_KEY" -H "Content-Type: application/json" -d @- || true)
+          JENIS=$(echo "$JAWAB" | jq -r '.data.issue.state.type // empty' 2>/dev/null || true)
+          NAMA=$(echo "$JAWAB" | jq -r '.data.issue.state.name // empty' 2>/dev/null || true)
+          case "$JENIS" in
+            "") ALASAN="tiket ${TICKET} tidak ditemukan / tidak bisa dibaca di Linear (salah ketik, atau key tidak punya akses ke team-nya)";;
+            completed|canceled) ALASAN="tiket ${TICKET} berstatus ${NAMA}; agent hanya mengerjakan tiket yang masih terbuka";;
+            *) echo "✓ ${TICKET} berstatus ${NAMA} → boleh dikerjakan agent."; exit 0;;
+          esac
+          echo "$ALASAN" > "$RUNNER_TEMP/alasan.txt"
+          echo "::error::Ditolak sebelum agent berjalan: ${ALASAN}"; exit 1
+
       - name: Buat branch
         run: git switch -c "${TICKET}-agent"
 
